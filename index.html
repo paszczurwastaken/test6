@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<title>Mapa przystanków autobusowych</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+<link rel="icon" type="image/png" href="miejska_dzungla.JPEG">
+<link rel="apple-touch-icon" href="miejska_dzungla.JPEG">
+<link rel="manifest" href="miejska_dzungla.JPEG">
+
+<style>
+  html, body { height: 100%; margin: 0; padding: 0; overflow: hidden; font-family: Arial, sans-serif; }
+  #map { height: 100%; width: 100%; }
+  #title {
+    position: absolute;
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    background-color: rgba(255, 255, 255, 0.9);
+    padding: 10px 20px;
+    border-radius: 10px;
+    font-size: 24px;
+    z-index: 1000;
+    pointer-events: none;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+  }
+
+  .tab {
+    display: inline-block;
+    padding: 5px 10px;
+    background: #f0f0f0;
+    cursor: pointer;
+    border-radius: 4px 4px 0 0;
+    margin-right: 2px;
+    font-size: 22px;
+  }
+  .tab.active { background: #ddd; font-weight: bold; }
+  .tab-content {
+    display: none;
+    padding: 8px;
+    font-size: 22px;
+    background: #fff;
+    border: 1px solid #ccc;
+    border-top: none;
+    border-radius: 0 0 6px 6px;
+    max-height: 180px;
+    overflow-y: auto;
+  }
+  .tab-content.active { display: block; }
+
+  .bus-item {
+    display: flex;
+    align-items: center;
+    margin-bottom: 4px;
+    border-bottom: 1px dashed #ddd;
+    padding-bottom: 2px;
+  }
+  .bus-item:last-child { border-bottom: none; }
+  .bus-time { font-weight: bold; font-size: 22px; width: 60px; }
+  .bus-line {
+    background: #007bff;
+    color: white;
+    border-radius: 6px;
+    padding: 2px 6px;
+    font-size: 22px;
+    margin-left: 6px;
+    cursor: pointer;
+  }
+
+  .day-selector button {
+    margin: 2px 3px 5px 0;
+    padding: 3px 6px;
+    cursor: pointer;
+    border-radius: 4px;
+    border: 1px solid #ccc;
+    background: #f9f9f9;
+    font-size: 20px;
+  }
+  .day-selector button.active { background: #ddd; font-weight: bold; }
+
+  #trasa-linia {
+    margin-top: 6px;
+    font-style: italic;
+    color: #555;
+    font-size: 16px;
+  }
+/* Powiększony popup Leaflet */
+.leaflet-popup-content-wrapper {
+  width: 400px !important;      /* szerokość popupu */
+  max-height: 400px !important; /* maksymalna wysokość */
+}
+.leaflet-popup-content {
+  font-size: 18px !important;   /* powiększenie całego tekstu w popupie */
+}
+.leaflet-popup-tip {
+  display: none;                /* opcjonalnie usuwa "dzióbek" popupu */
+}
+@media (max-width: 600px) {
+  .leaflet-popup-content-wrapper {
+    width: 90% !important;
+    max-height: 80% !important;
+  }
+}
+
+
+</style>
+</head>
+<body>
+
+<div id="map"></div>
+<div id="title">Mapa przystanków autobusowych</div>
+
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+<script>
+var map = L.map('map').setView([51.11417482699978, 20.86550523163354], 16);
+
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '&copy; OpenStreetMap contributors'
+}).addTo(map);
+
+var stopIcon = L.icon({
+  iconUrl: 'https://cdn-icons-png.flaticon.com/512/684/684908.png',
+  iconSize: [48, 48],
+  iconAnchor: [24, 48],
+  popupAnchor: [0, -24]
+});
+
+// Trasy w formie tekstowej
+var trasyTekst = {
+  "1": "Urzad Miasta → Okrzei → Slowackiego → Niepodleglosci → Pilsudzkiego → 1 Maja → Lyzwy",
+  "2": "Urzad Miasta → Okrzei → Slowackiego → Niepodleglosci → Pilsudzkiego → 11 Listopada → Z-2 → 1 Maja → Lyzwy",
+  "5": "Urzad Miasta → Krasinskiego → Armii Krajowej → Wiejska → Sokola → Tysiaclecia → Pilsudzkiego → 1 Maja → 3 Maja → Posadaj",
+  "8": "Urzad Miasta → Krasinskiego → Armii Krajowej → Wiejska → Sokola → Tysiaclecia → Pilsudzkiego → 1 Maja → Baza MKS",
+  "19": "Urzad Miasta → Okrzei → Slowackiego → Niepodleglosci → Pilsudzkiego → 1 Maja → Lyzwy",
+  "25": "Urzad Miasta → Okrzei → Slowackiego → Niepodleglosci → Pilsudzkiego → 1 Maja → Lyzwy"
+};
+
+// Twoje przystanki z godzinami
+var przystanki = [
+{
+  name: "Sikorskiego / UM",
+  coords: [51.11447164008673, 20.858188979932724],
+  godziny: {
+    robocze: [
+      {czas: "05:05", linia: "8"}, {czas: "06:14", linia: "2"}, {czas: "06:25", linia: "19"}, {czas: "06:29", linia: "25"}, {czas: "06:55", linia: "1"}, {czas: "06:57", linia: "19"}, {czas: "07:00", linia: "5"}, {czas: "07:31", linia: "1"}, {czas: "07:38", linia: "19"}, {czas: "07:43", linia: "25"}, {czas: "08:11", linia: "5"}, {czas: "08:22", linia: "19"}, {czas: "08:35", linia: "1"}, {czas: "08:35", linia: "25"}, {czas: "09:07", linia: "1"}, {czas: "09:27", linia: "19"}, {czas: "09:48", linia: "1"}, {czas: "09:54", linia: "25"}, {czas: "09:58", linia: "5"}, {czas: "10:27", linia: "1"}, {czas: "10:35", linia: "19"}, {czas: "10:57", linia: "25"}, {czas: "11:28", linia: "19"}, {czas: "11:33", linia: "5"}, {czas: "11:46", linia: "1"}, {czas: "12:06", linia: "25"}, {czas: "12:22", linia: "19"}, {czas: "12:33", linia: "1"}, {czas: "12:56", linia: "25"}, {czas: "13:22", linia: "19"}, {czas: "13:28", linia: "5"}, {czas: "13:39", linia: "1"}, {czas: "14:00", linia: "25"}, {czas: "14:22", linia: "1"}, {czas: "14:29", linia: "19"}, {czas: "14:50", linia: "25"}, {czas: "15:13", linia: "1"}, {czas: "15:23", linia: "5"}, {czas: "15:39", linia: "19"}, {czas: "15:58", linia: "1"}, {czas: "16:06", linia: "25"}, {czas: "16:33", linia: "1"}, {czas: "17:02", linia: "19"}, {czas: "17:12", linia: "25"}, {czas: "17:26", linia: "1"}, {czas: "17:38", linia: "5"}, {czas: "18:31", linia: "1"}, {czas: "18:42", linia: "25"}, {czas: "19:18", linia: "5"}, {czas: "19:41", linia: "1"}, {czas: "20:11", linia: "1"}, {czas: "20:35", linia: "25"}, {czas: "21:01", linia: "1"}, {czas: "21:31", linia: "1"}, {czas: "22:17", linia: "1"}, {czas: "23:15", linia: "8"}
+    ],
+    sobota: [
+      {czas: "06:49", linia: "19"}, {czas: "07:11", linia: "1"}, {czas: "08:12", linia: "1"}, {czas: "08:47", linia: "25"}, {czas: "09:27", linia: "19"}, {czas: "10:11", linia: "1"}, {czas: "10:40", linia: "25"}, {czas: "11:21", linia: "1"}, {czas: "11:26", linia: "19"}, {czas: "12:15", linia: "1"}, {czas: "12:54", linia: "25"}, {czas: "13:26", linia: "1"}, {czas: "13:45", linia: "19"}, {czas: "14:11", linia: "1"}, {czas: "14:52", linia: "25"}, {czas: "15:26", linia: "19"}, {czas: "15:30", linia: "1"}, {czas: "16:01", linia: "1"}, {czas: "16:45", linia: "1"}, {czas: "16:57", linia: "25"}, {czas: "17:33", linia: "1"}, {czas: "17:56", linia: "19"}, {czas: "18:11", linia: "1"}, {czas: "18:57", linia: "25"}, {czas: "19:23", linia: "19"}, {czas: "19:56", linia: "1"}, {czas: "20:48", linia: "1"}, {czas: "21:01", linia: "1"}
+    ],
+    niedziela: [
+      {czas: "06:46", linia: "19"}, {czas: "08:37", linia: "25"}, {czas: "08:56", linia: "19"}, {czas: "09:00", linia: "1"}, {czas: "10:46", linia: "25"}, {czas: "10:56", linia: "1"}, {czas: "11:23", linia: "19"}, {czas: "12:11", linia: "1"}, {czas: "12:33", linia: "25"}, {czas: "13:06", linia: "1"}, {czas: "13:26", linia: "19"}, {czas: "14:11", linia: "1"}, {czas: "15:10", linia: "25"}, {czas: "15:11", linia: "1"}, {czas: "15:26", linia: "19"}, {czas: "16:11", linia: "1"}, {czas: "16:54", linia: "25"}, {czas: "17:26", linia: "19"}, {czas: "17:31", linia: "1"}, {czas: ":43", linia: "25"}, {czas: "19:36", linia: "1"}, {czas: "20:11", linia: "1"}, {czas: "21:11", linia: "1"}
+    ]
+  }
+},
+{
+  name: "Przystanek 2",
+  coords: [52.228, 21.015],
+  godziny: {
+    robocze: [
+      {czas: "05:40", linia: "101"}, {czas: "06:10", linia: "101"},
+      {czas: "06:40", linia: "121"}, {czas: "07:10", linia: "105"}
+    ],
+    sobota: [
+      {czas: "06:10", linia: "105"}, {czas: "07:10", linia: "101"}
+    ],
+    niedziela: [
+      {czas: "07:10", linia: "105"}, {czas: "09:10", linia: "121"}
+    ]
+  }
+}
+];
+
+function getNajblizsze(lista) {
+  var teraz = new Date();
+  var godzTeraz = teraz.getHours();
+  var minTeraz = teraz.getMinutes();
+  return lista.filter(item => {
+    var [h, m] = item.czas.split(":").map(Number);
+    return (h > godzTeraz) || (h === godzTeraz && m >= minTeraz);
+  });
+}
+
+function renderLista(lista) {
+  return lista.map(a =>
+    `<div class="bus-item">
+       <div class="bus-time">${a.czas}</div>
+       <div>🚌 <span class="bus-line" data-linia="${a.linia}">${a.linia}</span></div>
+     </div>`
+  ).join("") || "<i>Brak kursów</i>";
+}
+
+function createPopup(przystanek) {
+  var dzien = new Date().getDay();
+  var dzienKey = dzien >=1 && dzien <=5 ? "robocze" : (dzien ===6 ? "sobota" : "niedziela");
+  var najblizsze = getNajblizsze(przystanek.godziny[dzienKey]);
+
+  var pozostaleHtml = `
+    <div class="day-selector">
+      <button class="active" data-day="robocze">Dni robocze</button>
+      <button data-day="sobota">Sobota</button>
+      <button data-day="niedziela">Niedziela</button>
+    </div>
+    <div class="tab-content-inner" id="pozostale-robocze">${renderLista(przystanek.godziny.robocze)}</div>
+    <div class="tab-content-inner" id="pozostale-sobota" style="display:none">${renderLista(przystanek.godziny.sobota)}</div>
+    <div class="tab-content-inner" id="pozostale-niedziela" style="display:none">${renderLista(przystanek.godziny.niedziela)}</div>
+  `;
+
+  return `
+    <b>${przystanek.name}</b><br>
+    <div>
+      <span class="tab active" data-tab="najblizsze">Najbliższe</span>
+      <span class="tab" data-tab="pozostale">Pozostałe</span>
+    </div>
+    <div class="tab-content active" id="najblizsze">${renderLista(najblizsze)}</div>
+    <div class="tab-content" id="pozostale">${pozostaleHtml}</div>
+    <div id="trasa-linia"></div>
+  `;
+}
+
+przystanki.forEach(p => {
+  var marker = L.marker(p.coords, {icon: stopIcon}).addTo(map);
+  marker.bindPopup(createPopup(p), {
+  maxWidth: 600,   // szerokość popupu
+  minWidth: 300,   // minimalna szerokość
+  maxHeight: 600,  // wysokość popupu
+  autoPanPadding: [10, 10] // żeby nie uciekał za ekran
+});
+
+
+  marker.on("popupopen", function() {
+    marker.setPopupContent(createPopup(p));
+    var popupEl = marker.getPopup().getElement();
+
+    // Zakładki
+    popupEl.querySelectorAll(".tab").forEach(tab => {
+      tab.addEventListener("click", function() {
+        popupEl.querySelectorAll(".tab").forEach(t => t.classList.remove("active"));
+        popupEl.querySelectorAll(".tab-content").forEach(tc => tc.classList.remove("active"));
+        tab.classList.add("active");
+        popupEl.querySelector("#" + tab.dataset.tab).classList.add("active");
+      });
+    });
+
+    // Dni
+    popupEl.querySelectorAll(".day-selector button").forEach(btn => {
+      btn.addEventListener("click", function() {
+        popupEl.querySelectorAll(".day-selector button").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        var day = btn.dataset.day;
+        ["robocze","sobota","niedziela"].forEach(d => {
+          popupEl.querySelector("#pozostale-" + d).style.display = (d===day)?"block":"none";
+        });
+      });
+    });
+
+    // Klik w numer linii -> pokazuje trasę
+    popupEl.querySelectorAll(".bus-line").forEach(span => {
+      span.addEventListener("click", function() {
+        var linia = this.dataset.linia;
+        var trasaDiv = popupEl.querySelector("#trasa-linia");
+        if (trasyTekst[linia]) {
+          trasaDiv.textContent = "Trasa linii " + linia + ": " + trasyTekst[linia];
+        } else {
+          trasaDiv.textContent = "Brak danych dla tej linii";
+        }
+      });
+    });
+  });
+});
+</script>
+
+</body>
+</html>
